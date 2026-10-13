@@ -12,6 +12,22 @@ app.post("/webhook", async (req, res) => {
 
     console.log("Webhook received:", event);
 
+    // Check whether this payment already exists
+    const existingPayment = await Payment.findOne({
+      paymentId: event.paymentId,
+    });
+
+    // If found, skip creating another record
+    if (existingPayment) {
+      console.log("Duplicate detected! Skipping...");
+
+      return res.status(200).json({
+        acknowledged: true,
+        duplicate: true,
+      });
+    }
+
+    // Otherwise, create a new payment record
     const payment = await Payment.create({
       eventId: event.eventId,
       paymentId: event.paymentId,
@@ -22,14 +38,15 @@ app.post("/webhook", async (req, res) => {
 
     console.log("Payment saved:", payment._id);
 
-    res.status(200).json({
+    return res.status(200).json({
       acknowledged: true,
-      eventId: event.eventId,
+      duplicate: false,
     });
-  } catch (error) {
-    console.error("Error saving payment:", error.message);
 
-    res.status(500).json({
+  } catch (error) {
+    console.error("Error:", error.message);
+
+    return res.status(500).json({
       error: "Failed to process webhook",
     });
   }
