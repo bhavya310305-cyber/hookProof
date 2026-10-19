@@ -1,10 +1,11 @@
 const webhookEvent = {
-  eventId: "evt_104",
+  eventId: "evt_107",
   type: "payment.success",
-  paymentId: "pay_504",
-  orderId: "order_126",
+  paymentId: "pay_507",
+  orderId: "order_129",
   amount: 1000,
 };
+
 
 async function sendWebhook() {
   const response = await fetch("http://127.0.0.1:3000/webhook", {
@@ -24,18 +25,18 @@ async function sendWebhook() {
   console.log("Receiver response:", result);
 }
 
+
 async function main() {
-  console.log("Sending 10 webhooks concurrently...");
+  console.log("Sending first webhook...");
+  await sendWebhook();
 
-  const requests = Array.from(
-    { length: 10 },
-    () => sendWebhook()
-  );
+  console.log("Sending second webhook...");
+  await sendWebhook();
 
-  await Promise.all(requests);
-
-  console.log("All requests completed.");
+  console.log("Sending third webhook...");
+  await sendWebhook();
 }
+
 
 main().catch((error) => {
   console.error("Test failed:", error.message);

@@ -1,0 +1,28 @@
+{
+  "name": "hookproof",
+  "version": "0.1.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bhavya310305-cyber/hookProof.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/bhavya310305-cyber/hookProof/issues"
+  },
+  "homepage": "https://github.com/bhavya310305-cyber/hookProof#readme",
+  "dependencies": {
+    "commander": "^15.0.0",
+    "mongodb": "^7.7.0"
+  },
+  "bin": {
+    "hookproof": "./src/cli/index.js"
+  }
+}

@@ -6,41 +6,48 @@ const app = express();
 
 app.use(express.json());
 
+let emailCount = 0;
+
+function sendConfirmationEmail(paymentId) {
+  emailCount++;
+
+  console.log(
+    `Mock email sent for ${paymentId}. Total: ${emailCount}`
+  );
+}
+
 app.post("/webhook", async (req, res) => {
+  const event = req.body;
+  let duplicate = false;
+
   try {
-    const event = req.body;
-
-    console.log("Webhook received:", event);
-
-    // Check whether this payment already exists
-    const existingPayment = await Payment.findOne({
-      paymentId: event.paymentId,
-    });
-
-    // If found, skip creating another record
-    if (existingPayment) {
-      console.log("Duplicate detected! Skipping...");
-
-      return res.status(200).json({
-        acknowledged: true,
-        duplicate: true,
+    try {
+      await Payment.create({
+        eventId: event.eventId,
+        paymentId: event.paymentId,
+        orderId: event.orderId,
+        amount: event.amount,
+        status: "success",
       });
+
+      console.log("Payment saved successfully");
+
+      // Only send the email for a newly created record
+      sendConfirmationEmail(event.paymentId);
+
+    } catch (error) {
+      if (error.code === 11000 && error.keyPattern?.eventId) {
+        duplicate = true;
+        console.log("Duplicate event detected");
+      } else {
+        throw error;
+      }
     }
-
-    // Otherwise, create a new payment record
-    const payment = await Payment.create({
-      eventId: event.eventId,
-      paymentId: event.paymentId,
-      orderId: event.orderId,
-      amount: event.amount,
-      status: "success",
-    });
-
-    console.log("Payment saved:", payment._id);
 
     return res.status(200).json({
       acknowledged: true,
-      duplicate: false,
+      duplicate,
+      emailCount,
     });
 
   } catch (error) {
@@ -52,14 +59,35 @@ app.post("/webhook", async (req, res) => {
   }
 });
 
-async function startServer() {
-  await connectDB();
+app.get("/__probe/state", async (req, res) => {
+  const { eventId } = req.query;
+  const paymentCount = await Payment.countDocuments({ eventId });
+  res.json({ paymentCount, emailCount });
+});
 
-  app.listen(3000, "127.0.0.1", () => {
-    console.log(
-      "Webhook receiver running at http://127.0.0.1:3000"
-    );
-  });
+app.post("/__probe/reset", (req, res) => {
+  emailCount = 0;
+  res.json({ ok: true });
+});
+
+async function startServer() {
+  try {
+    await connectDB();
+
+    // Wait for MongoDB indexes to be initialized
+    await Payment.init();
+
+    console.log("Payment indexes initialized!");
+
+    app.listen(3000, "127.0.0.1", () => {
+      console.log(
+        "Webhook receiver running at http://127.0.0.1:3000"
+      );
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
 }
 
 startServer();

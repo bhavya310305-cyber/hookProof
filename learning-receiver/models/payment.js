@@ -4,6 +4,7 @@ const paymentSchema = new mongoose.Schema({
     eventId: {
         type: String,
         required: true,
+        unique: true
     },
 
     paymentId: {
