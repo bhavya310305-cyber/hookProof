@@ -1,7 +1,7 @@
 {
   "name": "hookproof",
   "version": "0.1.0",
-  "description": "",
+  "description": "Local-first webhook reliability testing tool",
   "main": "index.js",
   "scripts": {
     "test": "node --test"
@@ -12,7 +12,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "bugs": {
     "url": "https://github.com/bhavya310305-cyber/hookProof/issues"
@@ -24,5 +24,8 @@
   },
   "bin": {
     "hookproof": "./src/cli/index.js"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
