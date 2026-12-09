@@ -1,3 +1,4 @@
+
 # HookProof
 
 **A local-first CLI tool for testing webhook reliability and correctness.**
@@ -26,7 +27,24 @@ Instead of checking only HTTP responses, HookProof can also inspect MongoDB reco
 
 ## Installation
 
-HookProof is currently available from its source repository. **It has not yet been published to the npm registry.**
+### Install from npm
+
+Install HookProof globally:
+
+```bash
+npm install -g @bhavyamittal/hookproof
+```
+
+Verify the installation:
+
+```bash
+hookproof --version
+hookproof --help
+```
+
+The npm installation command requires the package to be published to the npm registry. If the release is not yet available, use the source installation method below.
+
+### Install from Source (Local Development)
 
 Clone the repository:
 
@@ -42,17 +60,17 @@ npm ci
 npm link
 ```
 
-Verify installation:
+Verify the installation:
 
 ```bash
 hookproof --help
 ```
 
-After linking, run `hookproof` from the directory of the application you want to test.
+After installing or linking HookProof, run it from the directory of the application you want to test.
 
 ## Quick Start
 
-### 1. Initialize configuration
+### 1. Initialize Configuration
 
 Open a terminal in the directory where you want your HookProof configuration and run:
 
@@ -60,9 +78,11 @@ Open a terminal in the directory where you want your HookProof configuration and
 hookproof init
 ```
 
-This creates `hookproof.config.json` in the current directory. An existing configuration file will **not** be overwritten.
+This creates `hookproof.config.json` in the current directory.
 
-### 2. Configure your application
+An existing configuration file will **not** be overwritten.
+
+### 2. Configure Your Application
 
 Edit `hookproof.config.json` to match your local webhook receiver and MongoDB setup.
 
@@ -117,7 +137,7 @@ Example:
 
 You can also refer to `hookproof.config.example.json` for a starter configuration.
 
-### 3. Validate your configuration
+### 3. Validate Your Configuration
 
 Check configuration syntax, supported settings, and enabled scenarios without sending webhooks or connecting to MongoDB:
 
@@ -133,13 +153,17 @@ Target: http://127.0.0.1:3000/webhook
 Enabled scenarios: duplicateDelivery, concurrentDuplicate
 ```
 
-### 4. Start your services
+### 4. Start Your Services
 
-Make sure your local MongoDB instance and webhook receiver are running. HookProof does not start your application's server or database automatically.
+Make sure your local MongoDB instance and webhook receiver are running.
 
-Your receiver must implement the behavior required by the scenarios you enable. For example, signature-validation tests expect the receiver to verify signatures and reject invalid requests.
+HookProof does not start your application's server or database automatically.
 
-### 5. Run reliability tests
+Your receiver must implement the behavior required by the scenarios you enable.
+
+For example, signature-validation tests expect the receiver to verify signatures and reject invalid requests.
+
+### 5. Run Reliability Tests
 
 ```bash
 hookproof test
@@ -164,7 +188,7 @@ Overall Status: PASSED
 Total Scenarios: 2
 ```
 
-### 6. Choose a custom JSON report path (optional)
+### 6. Choose a Custom JSON Report Path (Optional)
 
 ```bash
 hookproof test --report reports/ci-result.json
@@ -189,13 +213,15 @@ By default, HookProof writes the report to:
 
 ## Exit Codes
 
-| Exit code | Meaning |
+| Exit Code | Meaning |
 |---|---|
 | `0` | All enabled scenarios passed, or configuration validation succeeded |
 | `1` | One or more scenario assertions failed |
 | `3` | An execution, setup, or configuration error occurred |
 
-These codes allow scripts and CI pipelines to detect failures. **GitHub is not required** to run HookProof locally.
+These exit codes allow scripts and CI pipelines to detect failures.
+
+**GitHub is not required** to run HookProof locally.
 
 ## Running HookProof's Own Tests
 
@@ -205,7 +231,9 @@ To run the tool's automated tests from the HookProof repository:
 npm test
 ```
 
-These are tests of **HookProof itself**, not a fixed collection of tests that every application must pass. Some integration tests require a locally running MongoDB instance.
+These are tests of **HookProof itself**, not a fixed collection of tests that every application must pass.
+
+Some integration tests require a locally running MongoDB instance.
 
 The repository also includes a GitHub Actions workflow that tests HookProof using Node.js 22 and MongoDB.
 
@@ -221,9 +249,41 @@ The repository also includes a GitHub Actions workflow that tests HookProof usin
 
 ## Project Status
 
-HookProof is under active development. The core reliability testing engine, configuration generator and validator, CLI, JSON reporting, automated tests, and GitHub CI are implemented. Packaging and developer-experience improvements are ongoing.
+HookProof is an actively developed, CLI-first developer tool.
 
-The package has been tested using a locally built npm tarball, but **is not published to npm yet**.
+### Implemented in v0.1.0
+
+- Webhook duplicate-delivery testing
+- Concurrent duplicate-delivery testing
+- Retry-after-failure testing
+- HMAC-SHA256 signature-validation testing
+- MongoDB observation
+- Local side-effect capture
+- Configuration generation and validation
+- JSON reporting
+- CLI exit codes for automation
+- Automated tests
+- GitHub Actions CI
+- npm package distribution configuration
+
+The v0.1.0 release focuses on providing a usable webhook reliability testing CLI.
+
+### Planned Improvements
+
+- Web dashboard for viewing test results
+- Improved report visualization
+- Additional webhook testing scenarios
+- Enhanced developer experience and integrations
+
+The dashboard is not part of the v0.1.0 CLI release.
+
+## Contributing
+
+Bug reports, suggestions, and contributions are welcome.
+
+You can open an issue or submit a pull request through the GitHub repository:
+
+https://github.com/bhavya310305-cyber/hookProof
 
 ## License
 
