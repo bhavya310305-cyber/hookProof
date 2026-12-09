@@ -108,6 +108,10 @@ test("duplicate scenario detects delayed duplicate database writes", async () =>
       },
       deliveries: 3,
       expectedCount: 1,
+      observation: {
+        windowMs: 2000,
+        intervalMs: 100,
+      },
     });
 
     if (delayedWrite) {

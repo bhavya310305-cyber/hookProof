@@ -4,6 +4,7 @@ import { Command } from "commander";
 
 import { loadConfig } from "../config/loadConfig.js";
 import { runScenarios } from "../runner/runScenarios.js";
+import { initConfig } from "../config/initConfig.js";
 import { writeJsonReport } from "../reporters/writeJsonReport.js";
 
 const program = new Command();
@@ -13,6 +14,24 @@ program
   .description("A webhook reliability testing tool")
   .version("0.1.0");
 
+
+program
+  .command("init")
+  .description("Create a starter HookProof configuration")
+  .action(async () => {
+    try {
+      const configPath = await initConfig();
+
+      console.log("HookProof configuration created!");
+      console.log(`File: ${configPath}`);
+      console.log(
+        "Edit the configuration to match your webhook receiver and MongoDB."
+      );
+    } catch (error) {
+      console.error(`ERROR: ${error.message}`);
+      process.exitCode = 3;
+    }
+  });
 
 program
   .command("test")
