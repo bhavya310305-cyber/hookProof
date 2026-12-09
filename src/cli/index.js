@@ -2,6 +2,10 @@
 
 import { Command } from "commander";
 
+import { loadConfig } from "../config/loadConfig.js";
+import { runScenarios } from "../runner/runScenarios.js";
+import { writeJsonReport } from "../reporters/writeJsonReport.js";
+
 const program = new Command();
 
 program
@@ -9,11 +13,100 @@ program
   .description("A webhook reliability testing tool")
   .version("0.1.0");
 
+
 program
   .command("test")
-  .description("Run webhook reliability tests")
-  .action(() => {
-    console.log("HookProof test command is working!");
+  .description("Run configured webhook reliability tests")
+  .option(
+    "--report <path>",
+    "Path for the JSON report",
+    ".hookproof/reports/latest.json"
+  )
+  .action(async (options) => {
+
+    try {
+      console.log("\nHookProof - Webhook Reliability Tests");
+      console.log("-----------------------------------");
+
+      // Step 1: Load and validate configuration
+      const config = await loadConfig();
+
+      console.log(`Target: ${config.targetUrl}`);
+      console.log("Running enabled scenarios...\n");
+
+      // Step 2: Execute configured scenarios
+      const result = await runScenarios(config);
+
+      // Step 3: Display individual scenario results
+      for (const scenario of result.results) {
+        const status = scenario.status.toUpperCase();
+
+        console.log(`[${status}] ${scenario.scenario}`);
+
+        // Display failed assertions
+        if (Array.isArray(scenario.assertions)) {
+          for (const assertion of scenario.assertions) {
+            if (!assertion.passed) {
+              console.log(
+                `  FAIL: ${assertion.name} ` +
+                `(expected: ${assertion.expected}, ` +
+                `actual: ${assertion.actual})`
+              );
+            }
+          }
+        }
+
+        // Display concurrent testing summary
+        if (scenario.summary) {
+          console.log(
+            `  Runs: ${scenario.summary.totalRuns}, ` +
+            `Failed: ${scenario.summary.failedRuns}`
+          );
+        }
+
+        // Display execution errors
+        if (scenario.error) {
+          console.log(
+            `  Error: ${scenario.error.message}`
+          );
+        }
+      }
+
+
+      // Save the complete structured test result
+      const reportPath = await writeJsonReport(
+        result,
+        options.report
+      );
+
+      console.log(`\nJSON Report: ${reportPath}`);
+
+
+      // Step 4: Display overall result
+      console.log("\n-----------------------------------");
+      console.log(`Overall Status: ${result.status.toUpperCase()}`);
+      console.log(`Total Scenarios: ${result.totalScenarios}`);
+
+      // Step 5: Set process exit code
+      if (result.status === "passed") {
+        process.exitCode = 0;
+      } else if (result.status === "failed") {
+        process.exitCode = 1;
+      } else {
+        process.exitCode = 3;
+      }
+
+    } catch (error) {
+      console.error(
+        "\nHookProof execution error:",
+        error instanceof Error
+          ? error.message
+          : String(error)
+      );
+
+      process.exitCode = 3;
+    }
   });
 
-program.parse();
+// Wait for asynchronous CLI commands to complete
+await program.parseAsync(process.argv);

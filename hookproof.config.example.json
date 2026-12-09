@@ -1,0 +1,45 @@
+
+{
+  "targetUrl": "http://127.0.0.1:3000/webhook",
+  "mongo": {
+    "uri": "mongodb://127.0.0.1:27017",
+    "database": "hookproof_learning",
+    "collection": "payments"
+  },
+  "scenarios": {
+    "duplicateDelivery": {
+      "enabled": true,
+      "deliveries": 3,
+      "expectedCount": 1,
+      "observation": {
+        "windowMs": 500,
+        "intervalMs": 100
+      }
+    },
+    "concurrentDuplicate": {
+      "enabled": true,
+      "deliveries": 10,
+      "repeats": 10,
+      "expectedCount": 1
+    },
+    "retryAfterFailure": {
+      "enabled": false,
+      "maxAttempts": 2,
+      "expectedCount": 1
+    },
+    "signatureValidation": {
+      "enabled": false,
+      "signingSecretEnv": "HOOKPROOF_SIGNING_SECRET",
+      "expectedValidStatus": 200,
+      "expectedInvalidStatus": 401,
+      "expectedUnsignedStatus": 401,
+      "verifyRejectedWrites": true
+    }
+  },
+  "capture": {
+    "enabled": false,
+    "baseUrl": "http://127.0.0.1:4000",
+    "kind": "email",
+    "expectedCount": 1
+  }
+}

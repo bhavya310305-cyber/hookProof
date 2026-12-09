@@ -6,11 +6,17 @@ node_modules/
 .env.*
 !.env.example
 
+
 # Generated files
 coverage/
 reports/
+.hookproof/
 *.log
+
 
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local HookProof configuration
+hookproof.config.json
