@@ -33,6 +33,43 @@ program
   });
 
 program
+  .command("validate")
+  .description("Validate configuration without running tests")
+  .action(async () => {
+    try {
+      const config = await loadConfig();
+
+      const enabledScenarios = Object.entries(
+        config.scenarios
+      )
+        .filter(([, scenario]) => scenario.enabled === true)
+        .map(([name]) => name);
+
+      if (enabledScenarios.length === 0) {
+        throw new Error(
+          "At least one scenario must be enabled."
+        );
+      }
+
+      console.log("HookProof configuration is valid!");
+      console.log(`Target: ${config.targetUrl}`);
+      console.log(
+        `Enabled scenarios: ${enabledScenarios.join(", ")}`
+      );
+
+      process.exitCode = 0;
+    } catch (error) {
+      console.error(
+        `Configuration error: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+
+      process.exitCode = 3;
+    }
+  });
+
+program
   .command("test")
   .description("Run configured webhook reliability tests")
   .option(
