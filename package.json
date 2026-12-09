@@ -6,7 +6,6 @@
     "src/",
     "hookproof.config.example.json"
   ],
-
   "scripts": {
     "test": "node --test"
   },
@@ -24,7 +23,7 @@
   "homepage": "https://github.com/bhavya310305-cyber/hookProof#readme",
   "dependencies": {
     "commander": "^15.0.0",
-    "mongodb": "^7.7.0"
+    "mongodb": "^7.10.0"
   },
   "bin": {
     "hookproof": "./src/cli/index.js"
