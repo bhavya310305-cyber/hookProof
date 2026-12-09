@@ -1,4 +1,3 @@
-
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -9,24 +8,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MongoClient } from "mongodb";
+import { createServer as createTcpServer } from "node:net";
 
 const uri = "mongodb://127.0.0.1:27017";
 
-const cliPath = fileURLToPath(
-  new URL("../src/cli/index.js", import.meta.url)
-);
+const cliPath = fileURLToPath(new URL("../src/cli/index.js", import.meta.url));
 
 // Run the actual CLI in a separate Node.js process
 function runCli(cwd, args = []) {
   return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      [cliPath, "test", ...args],
-      {
-        cwd,
-        windowsHide: true,
-      }
-    );
+    const child = spawn(process.execPath, [cliPath, "test", ...args], {
+      cwd,
+      windowsHide: true,
+    });
 
     let stdout = "";
     let stderr = "";
@@ -49,17 +43,13 @@ function runCli(cwd, args = []) {
 
 // Use a temporary configuration file
 async function withTempConfig(config, callback) {
-  const folder = await mkdtemp(
-    join(tmpdir(), "hookproof-cli-test-")
-  );
+  const folder = await mkdtemp(join(tmpdir(), "hookproof-cli-test-"));
 
   try {
     await writeFile(
       join(folder, "hookproof.config.json"),
-      typeof config === "string"
-        ? config
-        : JSON.stringify(config),
-      "utf8"
+      typeof config === "string" ? config : JSON.stringify(config),
+      "utf8",
     );
 
     return await callback(folder);
@@ -109,16 +99,13 @@ function createConfig(targetUrl, database) {
 
 // Create a temporary local receiver and MongoDB database
 async function withReceiver(savePayment, callback) {
-  const database =
-    `hookproof_cli_${randomUUID().replaceAll("-", "")}`;
+  const database = `hookproof_cli_${randomUUID().replaceAll("-", "")}`;
 
   const client = new MongoClient(uri, {
     serverSelectionTimeoutMS: 5000,
   });
 
-  const payments = client
-    .db(database)
-    .collection("payments");
+  const payments = client.db(database).collection("payments");
 
   const server = createServer(async (req, res) => {
     if (req.method !== "POST" || req.url !== "/webhook") {
@@ -141,7 +128,7 @@ async function withReceiver(savePayment, callback) {
         await payments.updateOne(
           { eventId: event.eventId },
           { $setOnInsert: { eventId: event.eventId } },
-          { upsert: true }
+          { upsert: true },
         );
       }
 
@@ -165,17 +152,14 @@ async function withReceiver(savePayment, callback) {
       server.listen(0, "127.0.0.1", resolve);
     });
 
-    const targetUrl =
-      `http://127.0.0.1:${server.address().port}/webhook`;
+    const targetUrl = `http://127.0.0.1:${server.address().port}/webhook`;
 
     return await callback({ targetUrl, database });
   } finally {
     try {
       if (server.listening) {
         await new Promise((resolve, reject) => {
-          server.close((error) =>
-            error ? reject(error) : resolve()
-          );
+          server.close((error) => (error ? reject(error) : resolve()));
         });
       }
     } finally {
@@ -193,445 +177,360 @@ async function withReceiver(savePayment, callback) {
 // TEST 1 — Correct receiver should PASS
 test("CLI returns exit code 0 for passing scenarios", async () => {
   await withReceiver(true, async ({ targetUrl, database }) => {
-    await withTempConfig(
-      createConfig(targetUrl, database),
-      async (cwd) => {
-        const result = await runCli(cwd);
+    await withTempConfig(createConfig(targetUrl, database), async (cwd) => {
+      const result = await runCli(cwd);
 
-        assert.equal(result.exitCode, 0);
-        assert.match(
-          result.stdout,
-          /Overall Status: PASSED/
-        );
-      }
-    );
+      assert.equal(result.exitCode, 0);
+      assert.match(result.stdout, /Overall Status: PASSED/);
+    });
   });
 });
 
 // TEST 2 — Receiver acknowledges but does not save payment
 test("CLI returns exit code 1 for failed assertions", async () => {
   await withReceiver(false, async ({ targetUrl, database }) => {
-    await withTempConfig(
-      createConfig(targetUrl, database),
-      async (cwd) => {
-        const result = await runCli(cwd);
+    await withTempConfig(createConfig(targetUrl, database), async (cwd) => {
+      const result = await runCli(cwd);
 
-        assert.equal(result.exitCode, 1);
-        assert.match(
-          result.stdout,
-          /Overall Status: FAILED/
-        );
+      assert.equal(result.exitCode, 1);
+      assert.match(result.stdout, /Overall Status: FAILED/);
 
-        assert.match(
-          result.stdout,
-          /paymentCount/
-        );
-      }
-    );
+      assert.match(result.stdout, /paymentCount/);
+    });
   });
 });
 
 // TEST 3 — Invalid configuration should produce ERROR
 test("CLI returns exit code 3 for invalid configuration", async () => {
-  await withTempConfig(
-    "{ invalid json",
-    async (cwd) => {
-      const result = await runCli(cwd);
+  await withTempConfig("{ invalid json", async (cwd) => {
+    const result = await runCli(cwd);
 
-      assert.equal(result.exitCode, 3);
+    assert.equal(result.exitCode, 3);
 
-      assert.match(
-        result.stderr,
-        /Invalid JSON in HookProof configuration/
-      );
-    }
-  );
-});
-
-
-test("CLI generates a JSON report with actual scenario results", async () => {
-  await withReceiver(true, async ({ targetUrl, database }) => {
-    await withTempConfig(
-      createConfig(targetUrl, database),
-      async (cwd) => {
-        // Run the real HookProof CLI
-        const result = await runCli(cwd);
-
-        // CLI should complete successfully
-        assert.equal(result.exitCode, 0);
-
-        assert.match(
-          result.stdout,
-          /Overall Status: PASSED/
-        );
-
-        // Report must be saved inside the test folder
-        const reportPath = join(
-          cwd,
-          ".hookproof",
-          "reports",
-          "latest.json"
-        );
-
-        // Read the actual report written by the CLI
-        const content = await readFile(
-          reportPath,
-          "utf8"
-        );
-
-        const report = JSON.parse(content);
-
-        // Verify report metadata
-        assert.equal(report.schemaVersion, 1);
-        assert.equal(report.status, "passed");
-        assert.equal(report.passed, true);
-        assert.equal(report.totalScenarios, 1);
-
-        assert.ok(
-          !Number.isNaN(Date.parse(report.generatedAt))
-        );
-
-        // Verify actual scenario results
-        assert.equal(report.results.length, 1);
-
-        const scenario = report.results[0];
-
-        assert.equal(
-          scenario.scenario,
-          "duplicate-delivery"
-        );
-
-        assert.equal(scenario.status, "passed");
-        assert.equal(scenario.passed, true);
-
-        // Verify database observations
-        const paymentAssertion = scenario.assertions.find(
-          (item) => item.name === "paymentCount"
-        );
-
-        assert.ok(paymentAssertion);
-        assert.equal(paymentAssertion.expected, 1);
-        assert.equal(paymentAssertion.actual, 1);
-        assert.equal(paymentAssertion.passed, true);
-
-        // Verify HTTP delivery evidence
-        assert.deepEqual(
-          scenario.evidence.httpStatuses,
-          [200, 200, 200]
-        );
-
-        // Verify report location is printed in CLI output
-        assert.match(
-          result.stdout,
-          /JSON Report:/
-        );
-      }
-    );
+    assert.match(result.stderr, /Invalid JSON in HookProof configuration/);
   });
 });
 
+test("CLI generates a JSON report with actual scenario results", async () => {
+  await withReceiver(true, async ({ targetUrl, database }) => {
+    await withTempConfig(createConfig(targetUrl, database), async (cwd) => {
+      // Run the real HookProof CLI
+      const result = await runCli(cwd);
+
+      // CLI should complete successfully
+      assert.equal(result.exitCode, 0);
+
+      assert.match(result.stdout, /Overall Status: PASSED/);
+
+      // Report must be saved inside the test folder
+      const reportPath = join(cwd, ".hookproof", "reports", "latest.json");
+
+      // Read the actual report written by the CLI
+      const content = await readFile(reportPath, "utf8");
+
+      const report = JSON.parse(content);
+
+      // Verify report metadata
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.status, "passed");
+      assert.equal(report.passed, true);
+      assert.equal(report.totalScenarios, 1);
+
+      assert.ok(!Number.isNaN(Date.parse(report.generatedAt)));
+
+      // Verify actual scenario results
+      assert.equal(report.results.length, 1);
+
+      const scenario = report.results[0];
+
+      assert.equal(scenario.scenario, "duplicate-delivery");
+
+      assert.equal(scenario.status, "passed");
+      assert.equal(scenario.passed, true);
+
+      // Verify database observations
+      const paymentAssertion = scenario.assertions.find(
+        (item) => item.name === "paymentCount",
+      );
+
+      assert.ok(paymentAssertion);
+      assert.equal(paymentAssertion.expected, 1);
+      assert.equal(paymentAssertion.actual, 1);
+      assert.equal(paymentAssertion.passed, true);
+
+      // Verify HTTP delivery evidence
+      assert.deepEqual(scenario.evidence.httpStatuses, [200, 200, 200]);
+
+      // Verify report location is printed in CLI output
+      assert.match(result.stdout, /JSON Report:/);
+    });
+  });
+});
 
 test("CLI saves failed scenario evidence in JSON report", async () => {
   // Receiver returns HTTP 200 but saves no payment
   await withReceiver(false, async ({ targetUrl, database }) => {
-    await withTempConfig(
-      createConfig(targetUrl, database),
-      async (cwd) => {
-        // Execute the actual HookProof CLI
-        const result = await runCli(cwd);
+    await withTempConfig(createConfig(targetUrl, database), async (cwd) => {
+      // Execute the actual HookProof CLI
+      const result = await runCli(cwd);
 
-        // Failed assertions must produce exit code 1
-        assert.equal(result.exitCode, 1);
+      // Failed assertions must produce exit code 1
+      assert.equal(result.exitCode, 1);
 
-        assert.match(
-          result.stdout,
-          /Overall Status: FAILED/
-        );
+      assert.match(result.stdout, /Overall Status: FAILED/);
 
-        // Read report saved by the CLI
-        const reportPath = join(
-          cwd,
-          ".hookproof",
-          "reports",
-          "latest.json"
-        );
+      // Read report saved by the CLI
+      const reportPath = join(cwd, ".hookproof", "reports", "latest.json");
 
-        const report = JSON.parse(
-          await readFile(reportPath, "utf8")
-        );
+      const report = JSON.parse(await readFile(reportPath, "utf8"));
 
-        // Overall report must indicate failure
-        assert.equal(report.schemaVersion, 1);
-        assert.equal(report.status, "failed");
-        assert.equal(report.passed, false);
-        assert.equal(report.totalScenarios, 1);
+      // Overall report must indicate failure
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.status, "failed");
+      assert.equal(report.passed, false);
+      assert.equal(report.totalScenarios, 1);
 
-        // Verify failed scenario details
-        const scenario = report.results[0];
+      // Verify failed scenario details
+      const scenario = report.results[0];
 
-        assert.equal(
-          scenario.scenario,
-          "duplicate-delivery"
-        );
+      assert.equal(scenario.scenario, "duplicate-delivery");
 
-        assert.equal(scenario.status, "failed");
-        assert.equal(scenario.passed, false);
+      assert.equal(scenario.status, "failed");
+      assert.equal(scenario.passed, false);
 
-        // Find database assertion
-        const paymentAssertion = scenario.assertions.find(
-          (item) => item.name === "paymentCount"
-        );
+      // Find database assertion
+      const paymentAssertion = scenario.assertions.find(
+        (item) => item.name === "paymentCount",
+      );
 
-        assert.ok(paymentAssertion);
+      assert.ok(paymentAssertion);
 
-        assert.equal(paymentAssertion.expected, 1);
-        assert.equal(paymentAssertion.actual, 0);
-        assert.equal(paymentAssertion.passed, false);
+      assert.equal(paymentAssertion.expected, 1);
+      assert.equal(paymentAssertion.actual, 0);
+      assert.equal(paymentAssertion.passed, false);
 
-        // HTTP responses should still be successful
-        const responseAssertion = scenario.assertions.find(
-          (item) => item.name === "successfulResponses"
-        );
+      // HTTP responses should still be successful
+      const responseAssertion = scenario.assertions.find(
+        (item) => item.name === "successfulResponses",
+      );
 
-        assert.ok(responseAssertion);
-        assert.equal(responseAssertion.expected, 3);
-        assert.equal(responseAssertion.actual, 3);
-        assert.equal(responseAssertion.passed, true);
+      assert.ok(responseAssertion);
+      assert.equal(responseAssertion.expected, 3);
+      assert.equal(responseAssertion.actual, 3);
+      assert.equal(responseAssertion.passed, true);
 
-        // Verify HTTP evidence
-        assert.deepEqual(
-          scenario.evidence.httpStatuses,
-          [200, 200, 200]
-        );
+      // Verify HTTP evidence
+      assert.deepEqual(scenario.evidence.httpStatuses, [200, 200, 200]);
 
-        // Verify observation evidence
-        assert.equal(
-          scenario.evidence.paymentObservation.finalCount,
-          0
-        );
+      // Verify observation evidence
+      assert.equal(scenario.evidence.paymentObservation.finalCount, 0);
 
-        // CLI should print the report location
-        assert.match(result.stdout, /JSON Report:/);
-      }
-    );
+      // CLI should print the report location
+      assert.match(result.stdout, /JSON Report:/);
+    });
   });
 });
 
-
 test("CLI saves execution errors in JSON report", async () => {
-  await withReceiver(
-    true,
-    async ({ targetUrl, database }) => {
-      const config = createConfig(targetUrl, database);
+  await withReceiver(true, async ({ targetUrl, database }) => {
+    const config = createConfig(targetUrl, database);
 
-      // Enable Capture Observer
-      config.capture = {
-        enabled: true,
+    // Enable Capture Observer
+    config.capture = {
+      enabled: true,
 
-        // Use our temporary receiver as the capture URL.
-        // It returns HTTP 404 for GET /captures.
-        baseUrl: new URL(targetUrl).origin,
+      // Use our temporary receiver as the capture URL.
+      // It returns HTTP 404 for GET /captures.
+      baseUrl: new URL(targetUrl).origin,
 
-        kind: "email",
-        expectedCount: 1,
-      };
+      kind: "email",
+      expectedCount: 1,
+    };
 
-      await withTempConfig(config, async (cwd) => {
-        // Run the real HookProof CLI
-        const result = await runCli(cwd);
+    await withTempConfig(config, async (cwd) => {
+      // Run the real HookProof CLI
+      const result = await runCli(cwd);
 
-        // Execution error must return exit code 3
-        assert.equal(result.exitCode, 3);
+      // Execution error must return exit code 3
+      assert.equal(result.exitCode, 3);
 
-        assert.match(
-          result.stdout,
-          /Overall Status: ERROR/
-        );
+      assert.match(result.stdout, /Overall Status: ERROR/);
 
-        // CLI must still save a JSON report
-        assert.match(
-          result.stdout,
-          /JSON Report:/
-        );
+      // CLI must still save a JSON report
+      assert.match(result.stdout, /JSON Report:/);
 
-        const reportPath = join(
-          cwd,
-          ".hookproof",
-          "reports",
-          "latest.json"
-        );
+      const reportPath = join(cwd, ".hookproof", "reports", "latest.json");
 
-        const report = JSON.parse(
-          await readFile(reportPath, "utf8")
-        );
+      const report = JSON.parse(await readFile(reportPath, "utf8"));
 
-        // Verify overall report
-        assert.equal(report.schemaVersion, 1);
-        assert.equal(report.status, "error");
-        assert.equal(report.passed, false);
-        assert.equal(report.totalScenarios, 1);
+      // Verify overall report
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.status, "error");
+      assert.equal(report.passed, false);
+      assert.equal(report.totalScenarios, 1);
 
-        // Verify scenario error
-        const scenario = report.results[0];
+      // Verify scenario error
+      const scenario = report.results[0];
 
-        assert.equal(
-          scenario.scenario,
-          "duplicate-delivery"
-        );
+      assert.equal(scenario.scenario, "duplicate-delivery");
 
-        assert.equal(scenario.status, "error");
-        assert.equal(scenario.passed, false);
+      assert.equal(scenario.status, "error");
+      assert.equal(scenario.passed, false);
 
-        assert.ok(scenario.error);
+      assert.ok(scenario.error);
 
-        assert.match(
-          scenario.error.message,
-          /Capture Server returned HTTP 404/
-        );
-      });
-    }
-  );
+      assert.match(scenario.error.message, /Capture Server returned HTTP 404/);
+    });
+  });
 });
-
 
 test("CLI saves JSON report to a custom path", async () => {
   await withReceiver(true, async ({ targetUrl, database }) => {
-    await withTempConfig(
-      createConfig(targetUrl, database),
-      async (cwd) => {
-        const customPath = ".hookproof/reports/ci.json";
+    await withTempConfig(createConfig(targetUrl, database), async (cwd) => {
+      const customPath = ".hookproof/reports/ci.json";
 
-        // Run real CLI with custom report option
-        const result = await runCli(cwd, [
-          "--report",
-          customPath,
-        ]);
+      // Run real CLI with custom report option
+      const result = await runCli(cwd, ["--report", customPath]);
 
-        // CLI should pass
-        assert.equal(result.exitCode, 0);
+      // CLI should pass
+      assert.equal(result.exitCode, 0);
 
-        assert.match(
-          result.stdout,
-          /Overall Status: PASSED/
-        );
+      assert.match(result.stdout, /Overall Status: PASSED/);
 
-        // Verify custom report file was created
-        const reportPath = join(
-          cwd,
-          ".hookproof",
-          "reports",
-          "ci.json"
-        );
+      // Verify custom report file was created
+      const reportPath = join(cwd, ".hookproof", "reports", "ci.json");
 
-        const content = await readFile(
-          reportPath,
-          "utf8"
-        );
+      const content = await readFile(reportPath, "utf8");
 
-        const report = JSON.parse(content);
+      const report = JSON.parse(content);
 
-        // Verify actual report data
-        assert.equal(report.schemaVersion, 1);
-        assert.equal(report.status, "passed");
-        assert.equal(report.passed, true);
-        assert.equal(report.totalScenarios, 1);
+      // Verify actual report data
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.status, "passed");
+      assert.equal(report.passed, true);
+      assert.equal(report.totalScenarios, 1);
 
-        assert.equal(
-          report.results[0].scenario,
-          "duplicate-delivery"
-        );
+      assert.equal(report.results[0].scenario, "duplicate-delivery");
 
-        // CLI should display the selected report path
-        assert.match(
-          result.stdout,
-          /ci\.json/
-        );
+      // CLI should display the selected report path
+      assert.match(result.stdout, /ci\.json/);
 
-        // Default report must not be created
-        await assert.rejects(
-          readFile(
-            join(
-              cwd,
-              ".hookproof",
-              "reports",
-              "latest.json"
-            ),
-            "utf8"
-          ),
-          { code: "ENOENT" }
-        );
-      }
-    );
+      // Default report must not be created
+      await assert.rejects(
+        readFile(join(cwd, ".hookproof", "reports", "latest.json"), "utf8"),
+        { code: "ENOENT" },
+      );
+    });
   });
 });
-
 
 test("CLI saves failed results to a custom CI report path", async () => {
   // Receiver returns HTTP 200 but does not save payment
   await withReceiver(false, async ({ targetUrl, database }) => {
-    await withTempConfig(
-      createConfig(targetUrl, database),
-      async (cwd) => {
-        const customPath = "reports/ci-result.json";
+    await withTempConfig(createConfig(targetUrl, database), async (cwd) => {
+      const customPath = "reports/ci-result.json";
 
-        // Execute real CLI with custom report path
-        const result = await runCli(cwd, [
-          "--report",
-          customPath,
-        ]);
+      // Execute real CLI with custom report path
+      const result = await runCli(cwd, ["--report", customPath]);
 
-        // Failed assertions must return exit code 1
-        assert.equal(result.exitCode, 1);
+      // Failed assertions must return exit code 1
+      assert.equal(result.exitCode, 1);
 
-        assert.match(
-          result.stdout,
-          /Overall Status: FAILED/
-        );
+      assert.match(result.stdout, /Overall Status: FAILED/);
 
-        // Read the custom JSON report
-        const reportPath = join(
-          cwd,
-          "reports",
-          "ci-result.json"
-        );
+      // Read the custom JSON report
+      const reportPath = join(cwd, "reports", "ci-result.json");
 
-        const report = JSON.parse(
-          await readFile(reportPath, "utf8")
-        );
+      const report = JSON.parse(await readFile(reportPath, "utf8"));
 
-        // Overall report must show failure
-        assert.equal(report.schemaVersion, 1);
-        assert.equal(report.status, "failed");
-        assert.equal(report.passed, false);
-        assert.equal(report.totalScenarios, 1);
+      // Overall report must show failure
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.status, "failed");
+      assert.equal(report.passed, false);
+      assert.equal(report.totalScenarios, 1);
 
-        // Verify actual scenario result
-        const scenario = report.results[0];
+      // Verify actual scenario result
+      const scenario = report.results[0];
 
-        assert.equal(
-          scenario.scenario,
-          "duplicate-delivery"
-        );
+      assert.equal(scenario.scenario, "duplicate-delivery");
 
-        assert.equal(scenario.status, "failed");
-        assert.equal(scenario.passed, false);
+      assert.equal(scenario.status, "failed");
+      assert.equal(scenario.passed, false);
 
-        // Verify database mismatch was recorded
-        const paymentAssertion = scenario.assertions.find(
-          (item) => item.name === "paymentCount"
-        );
+      // Verify database mismatch was recorded
+      const paymentAssertion = scenario.assertions.find(
+        (item) => item.name === "paymentCount",
+      );
 
-        assert.ok(paymentAssertion);
-        assert.equal(paymentAssertion.expected, 1);
-        assert.equal(paymentAssertion.actual, 0);
-        assert.equal(paymentAssertion.passed, false);
+      assert.ok(paymentAssertion);
+      assert.equal(paymentAssertion.expected, 1);
+      assert.equal(paymentAssertion.actual, 0);
+      assert.equal(paymentAssertion.passed, false);
 
-        // CLI should display the report path
-        assert.match(
-          result.stdout,
-          /ci-result\.json/
-        );
-      }
+      // CLI should display the report path
+      assert.match(result.stdout, /ci-result\.json/);
+    });
+  });
+});
+
+test("CLI suggests checking the receiver when connection fails", async () => {
+  // Reserve an available local port
+  const server = createTcpServer();
+
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const port = server.address().port;
+
+  // Close the server before running HookProof.
+  // Requests to this port should now be refused.
+  await new Promise((resolve, reject) => {
+    server.close((error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+
+  const targetUrl =
+    `http://127.0.0.1:${port}/webhook`;
+
+  const config = createConfig(
+    targetUrl,
+    "hookproof_connection_error_test"
+  );
+
+  await withTempConfig(config, async (cwd) => {
+    const result = await runCli(cwd);
+
+    // Connection failure must produce exit code 3
+    assert.equal(result.exitCode, 3);
+
+    assert.match(
+      result.stdout,
+      /\[ERROR\] duplicate-delivery/
+    );
+
+    assert.match(
+      result.stdout,
+      /Error: fetch failed/
+    );
+
+    // Developer should receive helpful guidance
+    assert.match(
+      result.stdout,
+      /Tip: Check that your local webhook receiver/
+    );
+
+    assert.ok(
+      result.stdout.includes(
+        `Configured target: ${targetUrl}`
+      )
+    );
+
+    assert.match(
+      result.stdout,
+      /Overall Status: ERROR/
     );
   });
 });

@@ -14,7 +14,6 @@ program
   .description("A webhook reliability testing tool")
   .version("0.1.0");
 
-
 program
   .command("init")
   .description("Create a starter HookProof configuration")
@@ -25,7 +24,7 @@ program
       console.log("HookProof configuration created!");
       console.log(`File: ${configPath}`);
       console.log(
-        "Edit the configuration to match your webhook receiver and MongoDB."
+        "Edit the configuration to match your webhook receiver and MongoDB.",
       );
     } catch (error) {
       console.error(`ERROR: ${error.message}`);
@@ -39,10 +38,9 @@ program
   .option(
     "--report <path>",
     "Path for the JSON report",
-    ".hookproof/reports/latest.json"
+    ".hookproof/reports/latest.json",
   )
   .action(async (options) => {
-
     try {
       console.log("\nHookProof - Webhook Reliability Tests");
       console.log("-----------------------------------");
@@ -68,8 +66,8 @@ program
             if (!assertion.passed) {
               console.log(
                 `  FAIL: ${assertion.name} ` +
-                `(expected: ${assertion.expected}, ` +
-                `actual: ${assertion.actual})`
+                  `(expected: ${assertion.expected}, ` +
+                  `actual: ${assertion.actual})`,
               );
             }
           }
@@ -79,27 +77,27 @@ program
         if (scenario.summary) {
           console.log(
             `  Runs: ${scenario.summary.totalRuns}, ` +
-            `Failed: ${scenario.summary.failedRuns}`
+              `Failed: ${scenario.summary.failedRuns}`,
           );
         }
-
-        // Display execution errors
+        // Display execution errors with helpful guidance
         if (scenario.error) {
-          console.log(
-            `  Error: ${scenario.error.message}`
-          );
+          console.log(`  Error: ${scenario.error.message}`);
+
+          if (scenario.error.message === "fetch failed") {
+            console.log(
+              "  Tip: Check that your local webhook receiver " +
+                "and any enabled capture service are running.",
+            );
+            console.log(`  Configured target: ${config.targetUrl}`);
+          }
         }
       }
 
-
       // Save the complete structured test result
-      const reportPath = await writeJsonReport(
-        result,
-        options.report
-      );
+      const reportPath = await writeJsonReport(result, options.report);
 
       console.log(`\nJSON Report: ${reportPath}`);
-
 
       // Step 4: Display overall result
       console.log("\n-----------------------------------");
@@ -114,14 +112,16 @@ program
       } else {
         process.exitCode = 3;
       }
-
     } catch (error) {
-      console.error(
-        "\nHookProof execution error:",
-        error instanceof Error
-          ? error.message
-          : String(error)
-      );
+      const message = error instanceof Error ? error.message : String(error);
+
+      console.error("\nHookProof execution error:", message);
+
+      if (message.startsWith("HookProof configuration file not found:")) {
+        console.error(
+          "\nTip: Run `hookproof init` to create a starter configuration.",
+        );
+      }
 
       process.exitCode = 3;
     }

@@ -92,3 +92,41 @@ test("CLI init creates config and prevents overwriting", async () => {
     });
   }
 });
+
+
+test("CLI suggests init when configuration is missing", async () => {
+  const cwd = await mkdtemp(
+    join(tmpdir(), "hookproof-missing-config-")
+  );
+
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [cliPath, "test"],
+      {
+        cwd,
+        encoding: "utf8",
+      }
+    );
+
+    // Missing configuration is an execution error
+    assert.equal(result.status, 3);
+
+    // Error should explain what is missing
+    assert.match(
+      result.stderr,
+      /HookProof configuration file not found:/
+    );
+
+    // Error should suggest the solution
+    assert.match(
+      result.stderr,
+      /Tip: Run `hookproof init` to create a starter configuration\./
+    );
+  } finally {
+    await rm(cwd, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
