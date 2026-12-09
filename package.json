@@ -1,5 +1,5 @@
 {
-  "name": "hookproof",
+  "name": "@bhavyamittal/hookproof",
   "version": "0.1.0",
   "description": "Local-first webhook reliability testing tool",
   "files": [
@@ -30,5 +30,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
