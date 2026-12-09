@@ -5,14 +5,17 @@ import { Command } from "commander";
 import { loadConfig } from "../config/loadConfig.js";
 import { runScenarios } from "../runner/runScenarios.js";
 import { initConfig } from "../config/initConfig.js";
+import { createRequire } from "node:module";
 import { writeJsonReport } from "../reporters/writeJsonReport.js";
 
+const require = createRequire(import.meta.url);
+const { version } = require("../../package.json");
 const program = new Command();
 
 program
   .name("hookproof")
   .description("A webhook reliability testing tool")
-  .version("0.1.0");
+  .version(version);
 
 program
   .command("init")

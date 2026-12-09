@@ -297,3 +297,31 @@ test("CLI validate rejects configuration with no enabled scenarios", async () =>
     });
   }
 });
+
+test("CLI version matches package.json version", async () => {
+  // Read the actual package version
+  const packageContent = await readFile(
+    new URL("../package.json", import.meta.url),
+    "utf8"
+  );
+
+  const packageJson = JSON.parse(packageContent);
+
+  // Run the actual HookProof CLI
+  const result = spawnSync(
+    process.execPath,
+    [cliPath, "--version"],
+    {
+      encoding: "utf8",
+    }
+  );
+
+  // CLI must execute successfully
+  assert.equal(result.status, 0);
+
+  // Displayed version must match package.json
+  assert.equal(
+    result.stdout.trim(),
+    packageJson.version
+  );
+});
