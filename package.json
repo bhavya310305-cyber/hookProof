@@ -2,7 +2,11 @@
   "name": "hookproof",
   "version": "0.1.0",
   "description": "Local-first webhook reliability testing tool",
-  "main": "index.js",
+  "files": [
+    "src/",
+    "hookproof.config.example.json"
+  ],
+
   "scripts": {
     "test": "node --test"
   },
